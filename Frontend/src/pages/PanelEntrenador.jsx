@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { clubsService } from "../services/Clubs.service";
 import { sesionesService } from "../services/Sesiones.service";
@@ -207,9 +207,11 @@ export default function PanelEntrenador() {
     setTimeout(() => setSuccessMessage(""), 3000);
   };
 
-  // ── Carga inicial ────────────────────────────────────────────────────────
+  // ─────────────────────────────────────────────────────────────────────────
+  // FUNCIONES DE CARGA — declaradas como `function` para permitir hoisting
+  // ─────────────────────────────────────────────────────────────────────────
 
-  const loadTrainerData = useCallback(async () => {
+  async function loadTrainerData() {
     try {
       const [groupsData, categoriesData, deportistasData] = await Promise.all([
         clubsService.getGroups(),
@@ -247,44 +249,9 @@ export default function PanelEntrenador() {
     } catch (err) {
       console.error("Error cargando datos del entrenador:", err);
     }
-  }, []);
+  }
 
-  useEffect(() => {
-    loadTrainerData();
-  }, [loadTrainerData]);
-
-  // ── Carga por sección ────────────────────────────────────────────────────
-
-  useEffect(() => {
-    if (activeSection === "Horarios") cargarHorarios();
-    if (activeSection === "Sesiones") cargarSesionesYActividades();
-  }, [activeSection]);
-
-  useEffect(() => {
-    if (activeSection === "Métricas") {
-      sesionesService
-        .getSesiones()
-        .then((ses) => setSesionesParaMetricas(Array.isArray(ses) ? ses : []))
-        .catch(() => setSesionesParaMetricas([]));
-    }
-  }, [activeSection]);
-
-  useEffect(() => {
-    if (activeSection === "Rendimiento") {
-      // Cargar sesiones y actividades para los filtros de rendimiento
-      Promise.all([
-        sesionesService.getSesiones(),
-        sesionesService.getActividades(),
-      ])
-        .then(([ses, acts]) => {
-          setSesionesParaRendimiento(Array.isArray(ses) ? ses : []);
-          setActividades(Array.isArray(acts) ? acts : []);
-        })
-        .catch(() => {});
-    }
-  }, [activeSection]);
-
-  const cargarHorarios = async () => {
+  async function cargarHorarios() {
     setHorariosLoading(true);
     try {
       const datos = await clubsService.getHorariosClub();
@@ -294,9 +261,9 @@ export default function PanelEntrenador() {
     } finally {
       setHorariosLoading(false);
     }
-  };
+  }
 
-  const cargarSesionesYActividades = async () => {
+  async function cargarSesionesYActividades() {
     setSesionesLoading(true);
     try {
       const [ses, acts] = await Promise.all([
@@ -310,7 +277,83 @@ export default function PanelEntrenador() {
     } finally {
       setSesionesLoading(false);
     }
-  };
+  }
+
+  async function cargarActividadesDeSesion(sesionId) {
+    setActividadesLoading(true);
+    try {
+      const data = await sesionesService.getActividadesBySesion(sesionId);
+      setSesionActividades(Array.isArray(data) ? data : []);
+    } catch {
+      setSesionActividades([]);
+    } finally {
+      setActividadesLoading(false);
+    }
+  }
+
+  async function cargarAsistenciaDeSesion(sesionId) {
+    setAsistenciaLoading(true);
+    try {
+      const data = await sesionesService.getAsistenciaBySesion(sesionId);
+      setAsistencia(Array.isArray(data) ? data : []);
+    } catch {
+      setAsistencia([]);
+    } finally {
+      setAsistenciaLoading(false);
+    }
+  }
+
+  async function cargarMetricasDeSesion(sesionId) {
+    setMetricasLoading(true);
+    try {
+      const data = await sesionesService.getMetricasBySesion(sesionId);
+      setMetricas(Array.isArray(data) ? data : []);
+    } catch {
+      setMetricas([]);
+    } finally {
+      setMetricasLoading(false);
+    }
+  }
+
+  // ── Efectos ──────────────────────────────────────────────────────────────
+
+  // Carga inicial — array vacío para ejecutar solo al montar
+  useEffect(() => {
+    loadTrainerData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Carga por sección activa
+  useEffect(() => {
+    if (activeSection === "Horarios") cargarHorarios();
+    if (activeSection === "Sesiones") cargarSesionesYActividades();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSection]);
+
+  useEffect(() => {
+    if (activeSection === "Métricas") {
+      sesionesService
+        .getSesiones()
+        .then((ses) => setSesionesParaMetricas(Array.isArray(ses) ? ses : []))
+        .catch(() => setSesionesParaMetricas([]));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSection]);
+
+  useEffect(() => {
+    if (activeSection === "Rendimiento") {
+      Promise.all([
+        sesionesService.getSesiones(),
+        sesionesService.getActividades(),
+      ])
+        .then(([ses, acts]) => {
+          setSesionesParaRendimiento(Array.isArray(ses) ? ses : []);
+          setActividades(Array.isArray(acts) ? acts : []);
+        })
+        .catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSection]);
 
   // ── Detalle de sesión ────────────────────────────────────────────────────
 
@@ -327,30 +370,6 @@ export default function PanelEntrenador() {
     setSelectedSesion(null);
     setSesionActividades([]);
     setAsistencia([]);
-  };
-
-  const cargarActividadesDeSesion = async (sesionId) => {
-    setActividadesLoading(true);
-    try {
-      const data = await sesionesService.getActividadesBySesion(sesionId);
-      setSesionActividades(Array.isArray(data) ? data : []);
-    } catch {
-      setSesionActividades([]);
-    } finally {
-      setActividadesLoading(false);
-    }
-  };
-
-  const cargarAsistenciaDeSesion = async (sesionId) => {
-    setAsistenciaLoading(true);
-    try {
-      const data = await sesionesService.getAsistenciaBySesion(sesionId);
-      setAsistencia(Array.isArray(data) ? data : []);
-    } catch {
-      setAsistencia([]);
-    } finally {
-      setAsistenciaLoading(false);
-    }
   };
 
   // ── Sesiones CRUD ────────────────────────────────────────────────────────
@@ -578,18 +597,6 @@ export default function PanelEntrenador() {
   };
 
   // ── Métricas ─────────────────────────────────────────────────────────────
-
-  const cargarMetricasDeSesion = async (sesionId) => {
-    setMetricasLoading(true);
-    try {
-      const data = await sesionesService.getMetricasBySesion(sesionId);
-      setMetricas(Array.isArray(data) ? data : []);
-    } catch {
-      setMetricas([]);
-    } finally {
-      setMetricasLoading(false);
-    }
-  };
 
   const handleSeleccionarSesionMetrica = async (sesion) => {
     setSelectedSesionMetrica(sesion);
@@ -1931,6 +1938,7 @@ export default function PanelEntrenador() {
                     </button>
                   ))}
                 </div>
+
                 {/* Filtros */}
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
                   {/* Grupo — requerido en asistencia y promedios */}
@@ -2036,6 +2044,7 @@ export default function PanelEntrenador() {
                     </button>
                   </div>
                 </div>
+
                 {/* Área de gráfica */}
                 {rendData.length === 0 && !rendLoading && (
                   <div className="rounded-3xl border border-slate-200 bg-slate-50 p-12 text-center">
